@@ -1,4 +1,4 @@
-const lightingVersion = '1.0.0';
+const lightingVersion = '1.0.1';
 const lightingTag = 'intelligent-lighting-card';
 
 class IntelligentLightingCard extends HTMLElement {
@@ -15,6 +15,12 @@ class IntelligentLightingCard extends HTMLElement {
           border-radius: 22px; padding: 18px; box-shadow: inset 0 1px 2px #ffffff18;
           backdrop-filter: blur(7px); }
         header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+        .heading { display:flex; align-items:center; gap:10px; min-width:0; }
+        .brand-icon { display:grid; place-items:center; width:38px; height:38px; flex:none; border-radius:12px;
+          color:#ffd58b; border:1px solid #ffc16b52;
+          background:radial-gradient(circle at 35% 20%, #a9652673, #352414 80%);
+          box-shadow:inset 0 1px 0 #ffffff1a; }
+        .brand-icon ha-icon { --mdc-icon-size:22px; }
         h2 { font-size: 1.15rem; margin:0; }
         a { color:inherit; font-size:.85rem; text-decoration:underline; text-underline-offset:3px; }
         .lights { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); gap:9px; }
@@ -32,7 +38,13 @@ class IntelligentLightingCard extends HTMLElement {
         footer { margin-top:12px; text-align:right; font-size:.75rem; opacity:.72; }
       </style>
       <ha-card>
-        <header><h2></h2><a href="/config/automation/dashboard">Automatizálások</a></header>
+        <header>
+          <div class="heading">
+            <span class="brand-icon" aria-hidden="true"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon></span>
+            <h2></h2>
+          </div>
+          <a href="/config/automation/dashboard">Automatizálások</a>
+        </header>
         <div class="lights"></div>
         <p class="notice" role="status"></p>
         <footer aria-label="Kártyaverzió">v${lightingVersion}</footer>
