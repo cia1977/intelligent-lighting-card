@@ -42,3 +42,7 @@ A kártya telepítése önmagában nem hoz létre és nem engedélyez automatizm
 ## Verziózás
 
 Minden kiadásnál frissítsd az `intelligent-lighting-card.js` fájl `lightingVersion` értékét, és ugyanazzal a `v` előtagos címkével hozd létre a GitHub-kiadást. A kártya a saját betöltött verzióját mutatja a jobb alsó sarokban.
+
+## Ikon és oldalsáv
+
+A kártya fejlécében borostyánszínű lámpaikon jelenik meg. Ha külön irányítópultot adsz az oldalsávhoz, válaszd az `mdi:lightbulb-on-outline` ikont. A kiadási ellenőrzés része az ikon és a jobb alsó sarokban látható verziószám.
