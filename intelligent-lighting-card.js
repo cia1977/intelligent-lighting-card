@@ -1,4 +1,4 @@
-const lightingVersion = '1.0.1';
+const lightingVersion = '1.0.2';
 const lightingTag = 'intelligent-lighting-card';
 
 class IntelligentLightingCard extends HTMLElement {
@@ -78,7 +78,9 @@ class IntelligentLightingCard extends HTMLElement {
     const ids = this.config.entities ?? Object.keys(states).filter(id => id.startsWith('light.'));
     const items = [...new Set(ids)].map(id => ({
       id,
-      name: states[id]?.attributes.friendly_name ?? id,
+      name: typeof this.config.names?.[id] === 'string'
+        ? this.config.names[id]
+        : states[id]?.attributes.friendly_name ?? id,
       state: states[id]?.state,
     })).sort((a, b) => this.collator.compare(a.name, b.name) || this.collator.compare(a.id, b.id));
 
