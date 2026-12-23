@@ -38,3 +38,7 @@ Másold a blueprints könyvtár két YAML-fájlját a /config/blueprints/automat
 - A késleltetéseket a Home Assistant újraindítása vagy az automatizmusok újratöltése megszakítja. A napnyugta- és fix időpont-triggerek a következő ütemezett időpontban futnak. A fényerő csökkenését és a távollétet jelző trigger egy érvénytelen szenzorértéket nem tekint érvényes jelnek.
 
 A kártya telepítése önmagában nem hoz létre és nem engedélyez automatizmust. Először hozz létre egy sötétedési szabályt egy lámpára.
+
+## Verziózás
+
+Minden kiadásnál frissítsd az `intelligent-lighting-card.js` fájl `lightingVersion` értékét, és ugyanazzal a `v` előtagos címkével hozd létre a GitHub-kiadást. A kártya a saját betöltött verzióját mutatja a jobb alsó sarokban.
