@@ -1,3 +1,4 @@
+const lightingVersion = '1.0.0';
 const lightingTag = 'intelligent-lighting-card';
 
 class IntelligentLightingCard extends HTMLElement {
@@ -28,11 +29,13 @@ class IntelligentLightingCard extends HTMLElement {
         [aria-pressed="true"] .indicator { background:currentColor; }
         .notice { margin:10px 0 0; font-size:.85rem; }
         .notice:empty { display:none; }
+        footer { margin-top:12px; text-align:right; font-size:.75rem; opacity:.72; }
       </style>
       <ha-card>
         <header><h2></h2><a href="/config/automation/dashboard">Automatizálások</a></header>
         <div class="lights"></div>
         <p class="notice" role="status"></p>
+        <footer aria-label="Kártyaverzió">v${lightingVersion}</footer>
       </ha-card>`;
     this.grid = this.shadowRoot.querySelector('.lights');
     this.notice = this.shadowRoot.querySelector('.notice');
