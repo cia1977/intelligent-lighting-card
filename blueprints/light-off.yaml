@@ -1,0 +1,76 @@
+blueprint:
+  name: Intelligens világítás – automatikus lekapcsolás
+  description: Egy lámpát vagy világításcsoportot kapcsol le időpont, bekapcsolási idő vagy tartós távollét alapján.
+  domain: automation
+  input:
+    lamp:
+      name: Lámpa vagy világításcsoport
+      selector:
+        entity:
+          filter:
+            - domain: light
+    method:
+      name: Lekapcsolási mód
+      default: clock
+      selector:
+        select:
+          options:
+            - label: Fix időpontban
+              value: clock
+            - label: Bekapcsolástól számított idő után
+              value: elapsed
+            - label: Ha egy ideje üres a helyiség
+              value: absence
+    off_time:
+      name: Lekapcsolási időpont
+      default: '23:00:00'
+      selector:
+        time:
+    delay:
+      name: Késleltetés bekapcsolástól vagy távozástól
+      default:
+        hours: 0
+        minutes: 15
+        seconds: 0
+      selector:
+        duration:
+    presence_sensor:
+      name: Jelenlét- vagy mozgásérzékelő (távolléti módhoz)
+      default: ''
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class:
+                - motion
+                - occupancy
+                - presence
+trigger_variables:
+  use_absence: !input method
+  presence_entity: !input presence_sensor
+triggers:
+  - trigger: time
+    at: !input off_time
+    id: clock
+  - trigger: state
+    entity_id: !input lamp
+    from: 'off'
+    to: 'on'
+    for: !input delay
+    id: elapsed
+  - trigger: template
+    value_template: >-
+      {{ use_absence == 'absence' and presence_entity != '' and is_state(presence_entity, 'off') }}
+    for: !input delay
+    id: absence
+variables:
+  selected_lamp: !input lamp
+  method_used: !input method
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == method_used and is_state(selected_lamp, 'on') }}"
+actions:
+  - action: light.turn_off
+    target:
+      entity_id: !input lamp
+mode: single
