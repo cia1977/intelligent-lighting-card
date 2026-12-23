@@ -1,0 +1,75 @@
+blueprint:
+  name: Intelligens világítás – felkapcsolás sötétedéskor
+  description: Egy kiválasztott lámpát vagy egy világításcsoportot kapcsol fel napnyugtakor, vagy dél után mért fényerő alapján.
+  domain: automation
+  input:
+    lamp:
+      name: Lámpa vagy világításcsoport
+      selector:
+        entity:
+          filter:
+            - domain: light
+    method:
+      name: A sötétedés jelzése
+      default: sunset
+      selector:
+        select:
+          options:
+            - label: Napnyugta
+              value: sunset
+            - label: Fényérzékelő
+              value: lux
+    sunset_offset:
+      name: Eltolás napnyugtához képest
+      description: Például -00:15:00 vagy 00:20:00.
+      default: '00:00:00'
+      selector:
+        text:
+    lux_sensor:
+      name: Fényérzékelő (csak fényerő alapú módban kötelező)
+      default: ''
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: illuminance
+    lux_threshold:
+      name: Fényerő-küszöb
+      default: 25
+      selector:
+        number:
+          min: 1
+          max: 10000
+          unit_of_measurement: lx
+          mode: box
+
+trigger_variables:
+  selected_method: !input method
+  illuminance_entity: !input lux_sensor
+  illuminance_threshold: !input lux_threshold
+triggers:
+  - trigger: sun
+    event: sunset
+    offset: !input sunset_offset
+    id: sunset
+  - trigger: template
+    value_template: >-
+      {{ selected_method == 'lux' and illuminance_entity != '' and now().hour >= 12
+         and is_number(states(illuminance_entity))
+         and states(illuminance_entity) | float(0) < illuminance_threshold | float(0) }}
+    for: '00:02:00'
+    id: lux
+variables:
+  selected_lamp: !input lamp
+  method_used: !input method
+conditions:
+  - condition: template
+    value_template: >-
+      {% set last_run = this.attributes.last_triggered %}
+      {{ trigger.id == method_used and is_state(selected_lamp, 'off')
+         and (last_run is none or as_local(last_run).date() != now().date()) }}
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: !input lamp
+mode: single
