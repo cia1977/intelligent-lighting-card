@@ -1,12 +1,12 @@
 name: Lighting checks and release
 on:
   push:
-    branches: [lighting-1.1.0, main]
+    branches: [lighting-1.2.0, main]
     paths:
       - intelligent-lighting-card.js
       - tests/**
       - .github/workflows/lighting.yml
-      - notes/v1.1.0.md
+      - notes/v1.2.0.md
 permissions:
   contents: read
 jobs:
@@ -34,11 +34,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Publish v1.1.0
+      - name: Publish v1.2.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          grep -Fq "const lightingVersion = '1.1.0';" intelligent-lighting-card.js
-          if gh release view v1.1.0 >/dev/null 2>&1; then exit 0; fi
-          gh release create v1.1.0 --target "$GITHUB_SHA" --title "Intelligens világításvezérlés v1.1.0" --notes-file notes/v1.1.0.md
+          grep -Fq "const lightingVersion = '1.2.0';" intelligent-lighting-card.js
+          if gh release view v1.2.0 >/dev/null 2>&1; then exit 0; fi
+          gh release create v1.2.0 --target "$GITHUB_SHA" --title "Intelligens világításvezérlés v1.2.0" --notes-file notes/v1.2.0.md

@@ -2,9 +2,9 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname,'../intelligent-lighting-card.js'),'utf8');
-const {lightingPeriods, lightingHours, lightingRule, Card}=new Function(
+const {lightingTimer, lightingOwner, lightingOrder, lightingPeriods, lightingHours, lightingRule, Card}=new Function(
   'HTMLElement','customElements','window','confirm',
-  src+';return {lightingPeriods,lightingHours,lightingRule,Card:IntelligentLightingCard};'
+  src+';return {lightingTimer,lightingOwner,lightingOrder,lightingPeriods,lightingHours,lightingRule,Card:IntelligentLightingCard};'
 )(class {}, {get(){return true;}},{},()=>true);
 
 const now=Date.parse('2026-03-29T22:00:00Z');
@@ -38,11 +38,30 @@ assert.throws(()=>rule('time',{lamp:'switch.pump'}));
 assert.throws(()=>rule('notify',{phone:'all'}));
 const names=['Előszoba bent','Előszoba kint','Előtér','Étkező','Konyha','Lépcső 1','Lépcső 2','Nappali TV','Pihenő','Vitrin','WC','Zuhanyzó'];
 const items=names.map((name,i)=>({id:'light.l'+i,name,state:i===5||i===6?'unavailable':i<2?'on':'off'}));
+assert.equal(rule('empty').triggers.length,2);
+assert.equal(rule('empty').conditions[1].entity_id,'zone.home');
+assert.equal(lightingOrder(items,{favorites:['light.l8'],order:['light.l4']})[0].id,'light.l8');
+assert.equal(lightingOrder(items,{favorites:['light.l8'],order:['light.l4']})[1].id,'light.l4');
+for(const k of ['time','sunrise','sunset','away','notify','empty','motion','lux','timeout']){
+  assert(lightingOwner(rule(k),base.lamp),k);
+  assert(!lightingOwner(rule(k),'light.other'));
+}
+const multi=rule('time');
+multi.actions.push({action:'light.turn_on',target:{entity_id:'light.other'}});
+assert(!lightingOwner(multi,base.lamp));
+assert(!lightingOwner({...rule('time'),description:''},base.lamp));
+assert.throws(()=>lightingTimer('switch.boiler',5));
+assert.throws(()=>lightingTimer('light.konyha',0));
+for(const minutes of [5,15,30,60]){
+  const t=lightingTimer('light.konyha',minutes);
+  assert.equal(t.sequence[2].delay.minutes,minutes);
+  assert.equal(t.sequence.at(-1).target.entity_id,'light.konyha');
+}
 const stub=Object.create(Card.prototype);
 const calls=[];
 const filters=['all','on','off','lost'].map(filter=>({dataset:{filter},setAttribute(){},querySelector(){return this;}}));
-Object.assign(stub,{config:{},tab:'home',filter:'lost',pending:new Set(),grid:{},extra:{},$:()=>({}),
-  rows:new Map(items.map(i=>[i.id,{box:{dataset:{}},img:{},more:{setAttribute(){}}}])),
+Object.assign(stub,{config:{},tab:'home',filter:'lost',pending:new Set(),timers:new Map(),selected:new Set(),grid:{style:{}},extra:{},$:()=>({dataset:{}}),
+  rows:new Map(items.map(i=>[i.id,{box:{dataset:{}},pick:{setAttribute(){}},toolsBtn:{setAttribute(){}},star:{},tools:{querySelectorAll:()=>[]},img:{},more:{setAttribute(){}}}])),
   homeAssistant:{states:Object.fromEntries(items.map(i=>[i.id,{state:i.state,attributes:{}}])),
   callService:async(...a)=>calls.push(a)},update(){}});
 Object.defineProperty(stub,'shadowRoot',{value:{querySelectorAll:s=>s==='[data-filter]'?filters:[]}});
@@ -54,5 +73,10 @@ assert.equal([...stub.rows.values()].filter(r=>!r.box.hidden).length,2);
   assert.equal(calls.length,0);
   await stub.allOff();
   assert.deepEqual(calls,[['light','turn_off',{entity_id:['light.l0','light.l1']}]]);
-  console.log('OK: 12 lights, unavailable devices, group control, 8 automation types, history and DST');
+  await stub.bulk(true);
+  assert.deepEqual(calls[1][2].entity_id,items.filter(i=>i.state==='off').map(i=>i.id));
+  stub.selected=new Set(['light.l3','light.l5','light.l1']);
+  await stub.bulk(true,true);
+  assert.deepEqual(calls[2][2].entity_id,['light.l3']);
+  console.log('OK: 12 lights, unavailable devices, group control, 9 automation types, history and DST');
 })().catch(err=>{console.error(err);process.exitCode=1;});
