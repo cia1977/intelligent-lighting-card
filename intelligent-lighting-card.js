@@ -223,7 +223,7 @@ class IntelligentLightingCard extends HTMLElement {
         .box[data-status=lost] .light{opacity:.82}
         .summary{align-items:stretch}
         .summary .master{display:flex;flex-direction:column;gap:6px;min-width:0}
-        .summary .master button{width:100%;text-align:center;align-self:stretch;color:#ffddad;padding:9px}
+        .summary .master button{min-width:0;flex:1 1 0;width:auto;overflow-wrap:anywhere;text-align:center;align-self:stretch;color:#ffddad;padding:9px}
         .bar,.quick,.ordering>div,.rowbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
         .bar{margin:0 0 14px;justify-content:space-between}
         .power{color:#ffdaa1;font-variant-numeric:tabular-nums}

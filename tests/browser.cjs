@@ -31,7 +31,7 @@ const assert=require('node:assert/strict');
           callService:async(...a)=>calls.push(a),
           callApi:async(...a)=>{calls.push(a);return a[0]==='GET'?[[{entity_id:'light.test_0',state:'on',last_changed:'2020-01-01T00:00:00Z'}]]:{};}};
       });
-      const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Page overflow '+width);
+      const fit=async()=>assert.deepEqual(await page.evaluate(()=>[...card.shadowRoot.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('.scroll')).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])),[],'Page overflow '+width);
       const tab=t=>page.click('[data-tab='+t+']');
       await fit();
       assert.equal(await page.locator('.light').count(),12);
