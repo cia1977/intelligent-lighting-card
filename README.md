@@ -1,6 +1,6 @@
 # Intelligens világításvezérlés
 
-## v1.1.0 – tesztváltozat
+## v1.1.0
 
 A jelenlegi HACS-kártyát bővíti. Az oldalsáv, a műszerfal háttere és a korábbi kártyabeállítások megmaradhatnak. Külön integráció telepítése nem szükséges.
 
@@ -11,9 +11,9 @@ A jelenlegi HACS-kártyát bővíti. Az oldalsáv, a műszerfal háttere és a k
 
 Az időzítéshez használható fix idő, napkelte vagy napnyugta előjeles perceltolással, mozgás, fényérzékelő, időkorlát, telefonos figyelmeztetés és jelenlétszimuláció. A mozgásra kapcsolás önmagában nem kapcsol le. Az időkorlát a kézi felkapcsolásra is vonatkozik. A jelenlétszimulációhoz külön input_boolean segédkapcsoló szükséges. A késleltetett lekapcsolást a Home Assistant újraindítása vagy a szabályok újratöltése megszakíthatja. Az időzítés a Home Assistant konfigurációs API-ját használja.
 
-### Kipróbálás a kiadás előtt
+### Frissítés a korábbi kártyáról
 
-Mentsd el az irányítópultot és a jelenlegi erőforrás URL-jét. Az ág JS-fájlját másold a config/www mappába intelligent-lighting-card-test.js néven. A meglévő kártya erőforrásának URL-jét ideiglenesen cseréld erre a címre `/local/intelligent-lighting-card-test.js?v=1.1.0`, majd töltsd újra a böngészőt. Egyidejűleg csak egy változat legyen betöltve. Visszaállításhoz állítsd vissza a korábbi URL-t és töltsd újra az oldalt. A mentett automatizálások ettől függetlenül megmaradnak.
+A HACS-ban frissítsd az Intelligens világításvezérlés kártyát, majd töltsd újra az irányítópultot. Ellenőrizd a v1.1.0 feliratot a jobb alsó sarokban. Ha kézzel telepített tesztpéldányt használtál, állítsd vissza a HACS-erőforrást. Csak egy változat legyen betöltve.
 
 Opcionális fénykép a meglévő kártya konfigurációjában, saját azonosítóval és helyi JPG, PNG vagy WebP fájllal. A /local alatti fájlok bejelentkezés nélkül is elérhetőek lehetnek.
 
@@ -23,7 +23,7 @@ photos:
   light.konyha: /local/lampak/konyha.jpg
 ```
 
-A szimulált ellenőrzés parancsa `node tests/lighting.cjs`. A tényleges megjelenés és mentés ellenőrzése Home Assistantban még hátravan.
+A szimulált ellenőrzés parancsa `node tests/lighting.cjs`. A böngészős teszt a tests/browser.cjs fájlban található. A szimulált Home Assistant a valódi lámpák kapcsolása és szabályok létrehozása nélkül ellenőrzi a kártya működését.
 
 Áttetsző, sötét Home Assistant-kártya a meglévő műszerfalháttér fölé. Alapból az elérhető világítási entitásokból tölti be a lámpákat, beleértve a Home Assistantban létrehozott világításcsoportokat. A neveik a Home Assistantból érkeznek. A kézi kapcsolás a kártyáról érhető el, az ütemezés natív Home Assistant-automatizmus.
 
@@ -51,9 +51,9 @@ entities:
 
 A háttérképet az irányítópult nézete adja. A kártya áttetsző felülete a meglévő hátteret használja.
 
-## Automatizmusok
+## Opcionális sablonok
 
-Másold a blueprints könyvtár két YAML-fájlját a /config/blueprints/automation/intelligent_lighting/ mappába. Töltsd újra az automatizmusokat a Fejlesztői eszközök YAML fülén. Az Automatizmusok és jelenetek Sablon-automatizmusok fülén a kívánt sablonból hozz létre automatizmust. A grafikus sablonimporthoz a következő két hivatkozást használhatod:
+A kártya Időzítés lapjához nincs szükség sablonra. Ha külön sablonokat szeretnél használni, másold a blueprints könyvtár két YAML-fájlját a /config/blueprints/automation/intelligent_lighting/ mappába. Töltsd újra az automatizmusokat a Fejlesztői eszközök YAML fülén. Az Automatizmusok és jelenetek Sablon-automatizmusok fülén a kívánt sablonból hozz létre automatizmust. A grafikus sablonimporthoz a következő két hivatkozást használhatod:
 
 - [Felkapcsolás sötétedéskor](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fcia1977%2Fintelligent-lighting-card%2Fmain%2Fblueprints%2Fdarkness-on.yaml)
 - [Automatikus lekapcsolás](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fcia1977%2Fintelligent-lighting-card%2Fmain%2Fblueprints%2Flight-off.yaml)
@@ -63,10 +63,6 @@ Másold a blueprints könyvtár két YAML-fájlját a /config/blueprints/automat
 - A késleltetéseket a Home Assistant újraindítása vagy az automatizmusok újratöltése megszakítja. A napnyugta- és fix időpont-triggerek a következő ütemezett időpontban futnak. A fényerő csökkenését és a távollétet jelző trigger egy érvénytelen szenzorértéket nem tekint érvényes jelnek.
 
 A kártya telepítése önmagában nem hoz létre és nem engedélyez automatizmust. Először hozz létre egy sötétedési szabályt egy lámpára.
-
-## Verziózás
-
-Minden kiadásnál frissítsd az `intelligent-lighting-card.js` fájl `lightingVersion` értékét, és ugyanazzal a `v` előtagos címkével hozd létre a GitHub-kiadást. A kártya a saját betöltött verzióját mutatja a jobb alsó sarokban.
 
 ## Ikon és oldalsáv
 
