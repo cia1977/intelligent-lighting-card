@@ -1,7 +1,28 @@
 # Intelligens világításvezérlés
 
-## v1.1.0
+## v1.2.0
 
+A HACS-frissítés után töltsd újra a műszerfalat. A kártya jobb alsó sarkában a v1.2.0 jelzés látható. A korábbi YAML-konfiguráció továbbra is használható.
+
+### Lámpák
+
+A felső szűrők csak a láthatóságot változtatják. Az összes lámpa be- és kikapcsolása a kártyán szereplő összes elérhető, eltérő állapotú lámpát célozza, a rejtett sorokat is beleértve. A kijelölés szűréskor megmarad. A közös kapcsolás előtt ellenőrizd a megjelenő névsort. A csoportok kapcsolása a csoport tagjait is érinti. A piros pont elérhetetlen vagy ismeretlen állapotot jelent.
+
+A bekapcsolás óta eltelt időt a Home Assistant által jelentett utolsó állapotváltástól számoljuk. Az **Időzítő · Szabályok** gomb alatt az utolsó 31 nap elérhető előzményei láthatók. Ha a Recorder kevesebb adatot őriz, a kijelzett időpontok hiányosak lehetnek. Az összteljesítmény a világító lámpák beállított névleges értékeit összegzi. Ne add meg egyszerre egy csoport és a tagjai wattértékét.
+
+### Időzítő és szabályok
+
+- Felkapcsolt lámpán a rendszergazda 5, 15, 30 vagy 60 perces lekapcsolást indíthat. A Home Assistant futtatja a késleltetést. Az időzítés a ki- és visszakapcsolás után érvényét veszti. A kijelzés a kártya újratöltésekor eltűnik, miközben az időzítő még futhat. A Home Assistant újraindítása megszakíthatja.
+- A szüneteltetéshez nyomd meg az **Automatizálások ellenőrzése** gombot, majd nézd át a listát. Csak az Intelligens világításvezérlés által létrehozott és egy lámpára ellenőrzött aktív szabályok érintettek. A már elindult műveletek befejeződhetnek. A visszakapcsoláshoz használd ugyanazt a böngészőt és felhasználót. Az automatizálás állapota a Home Assistantban marad. Ha törölted a böngészőadatokat, az Automatizálások menüben tudod visszakapcsolni a szabályt.
+- Az **Időzítés** lapon az **Égve maradt lámpa távollétkor** szabályhoz válassz telefont. A feltétel a zone.home nulla létszámát ellenőrzi. Az utolsó személy távozása vagy a lámpa felkapcsolása után két percet vár. Csak akkor használd, ha minden lakó helyzete megfelelően követhető.
+
+### Jelenetek és megjelenés
+
+A **Jelenetek** lapon adj meg egy nevet és lámpánként válassz műveletet. Például az Éjszaka jelenethez állítsd a két támogatott lépcsőlámpát 15%-ra, a többit szükség szerint kapcsold le vagy hagyd ki. A mentés nem indítja el a jelenetet. Az indításhoz nyomd meg a nevét és hagyd jóvá a listát.
+
+A **Beállítások** lapon a csillag előresorolja a kedvenceket. A nyilak a kedvenceken és a többi lámpán belül módosítják a sorrendet. A méret és az oszlopszám a rendelkezésre álló helyhez igazodik. A jelenetek és az elrendezés helyben, felhasználónként mentődnek. Más készülékre nem szinkronizálódnak automatikusan.
+
+### Alapfunkciók
 A jelenlegi HACS-kártyát bővíti. Az oldalsáv, a műszerfal háttere és a korábbi kártyabeállítások megmaradhatnak. Külön integráció telepítése nem szükséges.
 
 - **Lámpák** – állapotszűrők, egyedi kapcsolás és megerősítéses közös lekapcsolás. A közös gomb a szűrőtől függetlenül a kártya minden bekapcsolt lámpáját érinti, a kijelzett csoportok tagjait is. A három pont a Home Assistant saját lámpabeállításait nyitja meg. A fényerő és a színek az eszköz képességeitől függnek.
@@ -13,7 +34,7 @@ Az időzítéshez használható fix idő, napkelte vagy napnyugta előjeles perc
 
 ### Frissítés a korábbi kártyáról
 
-A HACS-ban frissítsd az Intelligens világításvezérlés kártyát, majd töltsd újra az irányítópultot. Ellenőrizd a v1.1.0 feliratot a jobb alsó sarokban. Ha kézzel telepített tesztpéldányt használtál, állítsd vissza a HACS-erőforrást. Csak egy változat legyen betöltve.
+A HACS-ban frissítsd az Intelligens világításvezérlés kártyát, majd töltsd újra az irányítópultot. Ellenőrizd a v1.2.0 feliratot a jobb alsó sarokban. Ha kézzel telepített tesztpéldányt használtál, állítsd vissza a HACS-erőforrást. Csak egy változat legyen betöltve.
 
 Opcionális fénykép a meglévő kártya konfigurációjában, saját azonosítóval és helyi JPG, PNG vagy WebP fájllal. A /local alatti fájlok bejelentkezés nélkül is elérhetőek lehetnek.
 
