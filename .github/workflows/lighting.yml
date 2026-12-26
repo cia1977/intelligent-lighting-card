@@ -1,0 +1,44 @@
+name: Lighting checks and release
+on:
+  push:
+    branches: [lighting-1.1.0, main]
+    paths:
+      - intelligent-lighting-card.js
+      - tests/**
+      - .github/workflows/lighting.yml
+      - notes/v1.1.0.md
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check logic and browser interactions
+        run: |
+          node --check intelligent-lighting-card.js
+          node tests/lighting.cjs
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+          node tests/browser.cjs
+  release:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.repository == 'cia1977/intelligent-lighting-card'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          grep -Fq "const lightingVersion = '1.1.0';" intelligent-lighting-card.js
+          if gh release view v1.1.0 >/dev/null 2>&1; then exit 0; fi
+          gh release create v1.1.0 --target "$GITHUB_SHA" --title "Intelligens világításvezérlés v1.1.0" --notes-file notes/v1.1.0.md
