@@ -1,5 +1,30 @@
 # Intelligens világításvezérlés
 
+## v1.1.0 – tesztváltozat
+
+A jelenlegi HACS-kártyát bővíti. Az oldalsáv, a műszerfal háttere és a korábbi kártyabeállítások megmaradhatnak. Külön integráció telepítése nem szükséges.
+
+- **Lámpák** – állapotszűrők, egyedi kapcsolás és megerősítéses közös lekapcsolás. A közös gomb a szűrőtől függetlenül a kártya minden bekapcsolt lámpáját érinti, a kijelzett csoportok tagjait is. A három pont a Home Assistant saját lámpabeállításait nyitja meg. A fényerő és a színek az eszköz képességeitől függnek.
+- **Időzítés** – a panel rendszergazdaként, megerősítés után új, aktív Home Assistant-automatizálást ment. Válassz lámpát, napokat és indítást. Külön szabály kell a be- és kikapcsoláshoz. A fejléc Automatizálások linkjén ellenőrizd a korábbi szabályokat a duplázás elkerülésére. A panel megnyitása nem módosítja őket.
+- **Statisztika** – a Recorder által megőrzött időtartamra számol. A hét hétfőn kezdődik, az időzónát a Home Assistant adja. A hiányos adatsort csillag jelzi. Az ismeretlen állapotú időszakokra nem becsül fogyasztást.
+- **Beállítások** – áramdíj és lámpánkénti teljesítmény ezen a böngészőn, felhasználónként. A költség a névleges teljesítmény és az üzemidő szorzatából becsült érték. A díjsávokkal, fényerővel és készenléttel nem számol.
+
+Az időzítéshez használható fix idő, napkelte vagy napnyugta előjeles perceltolással, mozgás, fényérzékelő, időkorlát, telefonos figyelmeztetés és jelenlétszimuláció. A mozgásra kapcsolás önmagában nem kapcsol le. Az időkorlát a kézi felkapcsolásra is vonatkozik. A jelenlétszimulációhoz külön input_boolean segédkapcsoló szükséges. A késleltetett lekapcsolást a Home Assistant újraindítása vagy a szabályok újratöltése megszakíthatja. Az időzítés a Home Assistant konfigurációs API-ját használja.
+
+### Kipróbálás a kiadás előtt
+
+Mentsd el az irányítópultot és a jelenlegi erőforrás URL-jét. Az ág JS-fájlját másold a config/www mappába intelligent-lighting-card-test.js néven. A meglévő kártya erőforrásának URL-jét ideiglenesen cseréld erre a címre `/local/intelligent-lighting-card-test.js?v=1.1.0`, majd töltsd újra a böngészőt. Egyidejűleg csak egy változat legyen betöltve. Visszaállításhoz állítsd vissza a korábbi URL-t és töltsd újra az oldalt. A mentett automatizálások ettől függetlenül megmaradnak.
+
+Opcionális fénykép a meglévő kártya konfigurációjában, saját azonosítóval és helyi JPG, PNG vagy WebP fájllal. A /local alatti fájlok bejelentkezés nélkül is elérhetőek lehetnek.
+
+```yaml
+type: custom:intelligent-lighting-card
+photos:
+  light.konyha: /local/lampak/konyha.jpg
+```
+
+A szimulált ellenőrzés parancsa `node tests/lighting.cjs`. A tényleges megjelenés és mentés ellenőrzése Home Assistantban még hátravan.
+
 Áttetsző, sötét Home Assistant-kártya a meglévő műszerfalháttér fölé. Alapból az elérhető világítási entitásokból tölti be a lámpákat, beleértve a Home Assistantban létrehozott világításcsoportokat. A neveik a Home Assistantból érkeznek. A kézi kapcsolás a kártyáról érhető el, az ütemezés natív Home Assistant-automatizmus.
 
 ## Kártya telepítése

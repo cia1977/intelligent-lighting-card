@@ -1,5 +1,79 @@
-const lightingVersion = '1.0.2';
+const lightingVersion = '1.1.0';
 const lightingTag = 'intelligent-lighting-card';
+
+// Aggregate only intervals with a known state, using the HA time zone.
+function lightingPeriods(now, zone) {
+  const format = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
+  });
+  const local = t => Date.parse(format.format(new Date(t)).replace(' ', 'T') + 'Z');
+  const day = new Date(local(now));
+  day.setUTCHours(0,0,0,0);
+  const week = +day - ((day.getUTCDay()+6)%7)*86400000;
+  const month = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1);
+  return [+day,week,month].map(target => {
+    let t = target;
+    for(let i=0;i<3;i++) t += target - local(t);
+    return t;
+  });
+}
+
+function lightingHours(rows, from, until) {
+  let on = 0, known = 0;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i];
+    const start=Math.max(from,Date.parse(row.last_changed));
+    const end=Math.min(until,rows[i+1]?Date.parse(rows[i+1].last_changed):until);
+    if(!(end>start) || !['on','off'].includes(row.state)) continue;
+    known+=end-start;
+    if(row.state==='on') on+=end-start;
+  }
+  return {hours: known ? on/3600000 : null, incomplete:known<until-from};
+}
+
+function lightingRule(v) {
+  const valid=(id,domain)=>new RegExp('^'+domain+'[.][a-z0-9_]+$').test(id);
+  if(!valid(v.lamp,'light')||!v.days.length) throw Error('Válassz lámpát és legalább egy napot.');
+  if(!['time','sunrise','sunset','motion','lux','notify','away','timeout'].includes(v.method)) throw Error('Hibás indítás.');
+  const trigger={trigger:'time',at:v.time+':00'};
+  const actions=[];
+  const on={action:'light.turn_on',target:{entity_id:v.lamp}};
+  const off={action:'light.turn_off',target:{entity_id:v.lamp}};
+  const conditions=[{condition:'time',weekday:v.days}];
+  if(v.dim && v.level>0)on.data={brightness_pct:v.level};
+  if(['sunrise','sunset'].includes(v.method)){
+    delete trigger.at;
+    Object.assign(trigger,{trigger:'sun',event:v.method,offset:v.offset*60});
+  }
+  if(v.method==='motion'){
+    if(!valid(v.sensor,'binary_sensor'))throw Error('Válassz mozgásérzékelőt.');
+    delete trigger.at;
+    Object.assign(trigger,{trigger:'state',entity_id:v.sensor,from:'off',to:'on'});
+    if(v.night)conditions.push({condition:'state',entity_id:'sun.sun',state:'below_horizon'});
+  }
+  if(v.method==='lux'){
+    if(!valid(v.lux,'sensor'))throw Error('Válassz fényérzékelőt.');
+    delete trigger.at;
+    Object.assign(trigger,{trigger:'numeric_state',entity_id:v.lux,below:v.threshold,for:{minutes:2}});
+  }
+  if(['timeout','notify'].includes(v.method)){
+    delete trigger.at;
+    Object.assign(trigger,{trigger:'state',entity_id:v.lamp,to:'on',for:{minutes:v.minutes}});
+    if(v.method==='notify'){
+      if(!/^mobile_app_[a-z0-9_]+$/.test(v.phone))throw Error('Válassz értesítési célt.');
+      actions.push({action:'notify.'+v.phone,data:{message:v.lamp+' már '+v.minutes+' perce világít.'}});
+    }else actions.push(off);
+  }else if(v.method==='away'){
+    if(!valid(v.away,'input_boolean'))throw Error('Válassz külön távolléti segédkapcsolót.');
+    const away={condition:'state',entity_id:v.away,state:'on'};
+    conditions.push(away);
+    actions.push({delay:{minutes:'{{ range(0, 31) | random }}'}},away,
+      {condition:'state',entity_id:v.lamp,state:'off'},on,{delay:{minutes:v.minutes}},off);
+  }else actions.push(v.operation==='off'?off:on);
+  return {alias:'Világítás · '+v.name+' · '+v.label+' · '+v.days.map(d=>({mon:'H',tue:'K',wed:'Sze',thu:'Cs',fri:'P',sat:'Szo',sun:'V'})[d]).join(', '),
+    description:'Intelligens világításvezérlés',mode:'single',triggers:[trigger],conditions,actions};
+}
 
 class IntelligentLightingCard extends HTMLElement {
   constructor() {
@@ -36,6 +110,49 @@ class IntelligentLightingCard extends HTMLElement {
         .notice { margin:10px 0 0; font-size:.85rem; }
         .notice:empty { display:none; }
         footer { margin-top:12px; text-align:right; font-size:.75rem; opacity:.72; }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        ha-card{color:#f6f3ef;background:linear-gradient(115deg,#101318e8,#151316ba);container-type:inline-size}
+        nav,.summary,.week{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+        button,select,input{font:inherit;color:inherit;background:#20242a;border:1px solid #ffffff24;padding:10px 14px;border-radius:12px;cursor:pointer}
+        button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffce84}
+        button:hover:not(:disabled){background-color:#ffffff18}
+        button:disabled{opacity:.55;cursor:default}
+        nav button[aria-pressed=true],form button,.extra>button{color:#261906;background:#ffd39a}
+        nav button[aria-pressed=true]:hover,form button:hover,.extra>button:hover{background:#ffdfaf;color:#322619}
+        nav ha-icon{--mdc-icon-size:19px;margin-right:4px}
+        .summary button{background:#ffffff06;text-align:left;flex:1}
+        .summary button[aria-pressed=true]{border-color:#ffce8499}
+        .summary b{display:block;font-size:1.55rem;font-weight:550;margin-top:5px}
+        .summary [data-filter=on] b{color:#ffd196}
+        .summary .off{flex:none;align-self:center;color:#ffddad;text-align:center}
+        .lights,.fields{grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:12px}
+        .box{border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) 44px;background:#ffffff09;border:1px solid #ffffff20;overflow:hidden}
+        .box[data-status=on]{border-color:#ffbe6966;background:linear-gradient(115deg,#b06a243d,#513e2626)}
+        .box[data-status=lost]{border-style:dashed}
+        .box img{width:100%;height:130px;object-fit:cover;grid-column:1/-1}
+        .box button{border:none;background:none;min-height:82px;padding:12px;border-radius:0}
+        .box .more{padding:0;color:#ddd;--mdc-icon-size:20px}
+        .box .light[aria-pressed=true]{background:none}
+        .state{display:block;margin-top:5px;opacity:.85}
+        .fields{display:grid;margin:18px 0}
+        .fields label,.extra>label{display:flex;flex-direction:column;gap:6px;max-width:100%;overflow-wrap:anywhere}
+        .extra input,.extra select{color-scheme:dark;max-width:100%;min-width:0;accent-color:#ffc471}
+        .extra input[type=checkbox]{align-self:start;width:18px;height:18px;vertical-align:middle}
+        .extra p{line-height:1.55;color:#d4d7db;max-width:85ch}
+        .scroll{overflow:auto}
+        table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+        td,th{text-align:right;padding:12px;white-space:nowrap;border-bottom:1px solid #ffffff18}
+        td:first-child,th:first-child{text-align:left}
+        th{color:#ffd399}
+        @container(max-width:650px){
+          nav,.summary{display:grid;grid-template-columns:1fr 1fr}
+          nav button,.summary button{font-size:.87rem;padding:10px 5px}
+          .summary .off{grid-column:1/-1}
+          .summary b{display:inline;margin-left:6px;font-size:1.1rem}
+          .box button{min-height:65px}
+          h2{font-size:1rem}
+        }
       </style>
       <ha-card>
         <header>
@@ -51,15 +168,245 @@ class IntelligentLightingCard extends HTMLElement {
       </ha-card>`;
     this.grid = this.shadowRoot.querySelector('.lights');
     this.notice = this.shadowRoot.querySelector('.notice');
+    this.setupPanel();
+  }
+
+  setupPanel(){
+    const root=this.shadowRoot;
+    this.$=s=>root.querySelector(s);
+    this.tab='home';
+    this.filter='all';
+    this.$('header').insertAdjacentHTML('afterend',`
+      <nav aria-label="Világítás menü">
+      <button data-tab="home"><ha-icon icon="mdi:lightbulb-group-outline"></ha-icon> Lámpák</button>
+      <button data-tab="plan"><ha-icon icon="mdi:calendar-clock"></ha-icon> Időzítés</button>
+      <button data-tab="stats"><ha-icon icon="mdi:chart-bar"></ha-icon> Statisztika</button>
+      <button data-tab="prefs"><ha-icon icon="mdi:tune"></ha-icon> Beállítások</button>
+      </nav>
+      <div class="summary">
+        <button data-filter="all">Összes <b></b></button>
+        <button data-filter="on">Világít <b></b></button>
+        <button data-filter="off">Kikapcsolva <b></b></button>
+        <button data-filter="lost">Nem elérhető <b></b></button>
+        <button class="off">Összes lekapcsolása</button>
+      </div>
+      <div class="extra"></div>`);
+    this.extra=this.$('.extra');
+    for(const button of root.querySelectorAll('[data-tab]')) button.onclick=()=>{
+      if(this.tab===button.dataset.tab)return;
+      this.tab=button.dataset.tab;
+      this.update();
+      this.openTab();
+    };
+    for(const button of root.querySelectorAll('[data-filter]')) button.onclick=()=>{
+      this.filter=button.dataset.filter;
+      this.update();
+    };
+    this.$('.off').onclick=()=>this.allOff();
+  }
+
+  updatePanel(items){
+    this.items=items;
+    const home=this.tab==='home';
+    this.grid.hidden=this.$('.summary').hidden=!home;
+    this.extra.hidden=home;
+    for(const b of this.shadowRoot.querySelectorAll('[data-tab]'))
+      b.setAttribute('aria-pressed',String(b.dataset.tab===this.tab));
+    const status=i=>['on','off'].includes(i.state)?i.state:'lost';
+    for(const b of this.shadowRoot.querySelectorAll('[data-filter]')){
+      const f=b.dataset.filter;
+      b.querySelector('b').textContent=items.filter(i=>f==='all'||status(i)===f).length;
+      b.setAttribute('aria-pressed',String(f===this.filter));
+    }
+    this.$('.off').disabled=!!this.pending.size||!items.some(i=>i.state==='on');
+    for(const i of items){
+      const row=this.rows.get(i.id);
+      row.box.hidden=this.filter!=='all' && this.filter!==status(i);
+      row.box.dataset.status=status(i);
+      row.more.setAttribute('aria-label',i.name+' részletei');
+      const photo=this.config.photos?.[i.id];
+      if(typeof photo==='string' && /^\/local\/[a-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(photo)){
+        if(row.img.getAttribute('src')!==photo){row.img.hidden=false;row.img.src=photo;}
+      }else row.img.hidden=true;
+      const brightness=this.homeAssistant.states[i.id]?.attributes.brightness;
+      if(i.state==='on' && typeof brightness==='number' && !this.pending.has(i.id))
+        row.label.textContent+=' · '+Math.round(100*brightness/255)+'%';
+    }
+  }
+
+  async allOff(){
+    const ids=this.items.filter(i=>i.state==='on').map(i=>i.id);
+    if(!ids.length || this.pending.size || !confirm('Lekapcsolod az összes bekapcsolt lámpát a kártyán? ('+ids.length+' db, a csoportok tagjaival együtt)')) return;
+    this.error=undefined;
+    ids.forEach(id=>this.pending.add(id));
+    this.update();
+    try{await this.homeAssistant.callService('light','turn_off',{entity_id:ids});}
+    catch{this.error='A csoportos lekapcsolás sikertelen. Ellenőrizd az állapotokat.';}
+    finally{this.pending.clear();this.update();}
+  }
+
+  openTab(){
+    this.extra.replaceChildren();
+    if(this.tab==='stats') this.stats();
+    if(this.tab==='prefs') this.prefs();
+    if(this.tab==='plan') this.planner();
+  }
+
+  prefs(){
+    const area=this.extra;
+    area.innerHTML=`<h3>Fogyasztás becslése</h3>
+      <p>A névleges teljesítményt és az áramdíjat ezen az eszközön, a saját felhasználódhoz mentjük. Csoportok helyett az egyedi lámpákhoz adj meg wattértéket.</p>
+      <label>Áramdíj (Ft/kWh) <input type="number" step="any" min="0" max="10000"></label>
+      <div class="fields"></div><button>Mentés</button> <output></output>`;
+    const settings=this.settings();
+    area.querySelector('input').value=settings.rate??'';
+    for(const item of this.items){
+      const label=document.createElement('label');
+      label.textContent=item.name+' (W) ';
+      const input=document.createElement('input');
+      input.type='number'; input.step='any'; input.min=0; input.max=50000;
+      input.dataset.id=item.id;
+      input.value=settings.watts?.[item.id]??'';
+      label.append(input);area.querySelector('.fields').append(label);
+    }
+    area.querySelector('button').onclick=()=>{
+      const values={rate:null,watts:{...settings.watts}};
+      for(const field of area.querySelectorAll('input')){
+        if(!field.reportValidity())return;
+        if(field.dataset.id) values.watts[field.dataset.id]=field.valueAsNumber||null;
+        else values.rate=field.value===''?null:field.valueAsNumber;
+      }
+      try{localStorage.setItem(this.key(),JSON.stringify(values));area.querySelector('output').textContent='Mentve';}
+      catch{area.querySelector('output').textContent='A böngésző nem engedi a mentést.';}
+    };
+  }
+  key(){return lightingTag+':'+this.homeAssistant.user.id;}
+  settings(){try{return JSON.parse(localStorage.getItem(this.key()))||{};}catch{return {};}}
+  async stats(){
+    const area=this.extra;
+    const request=this.request=Symbol();
+    const settings=this.settings(), items=this.items;
+    if(!items.length)return;
+    const now=Date.now();
+    const starts=lightingPeriods(now,this.homeAssistant.config.time_zone);
+    area.textContent='Előzmények betöltése…';
+    try{
+      const data=await this.homeAssistant.callApi('GET','history/period/'+new Date(Math.min(...starts)).toISOString()+
+        '?no_attributes&filter_entity_id='+encodeURIComponent(items.map(i=>i.id).join(','))+'&end_time='+new Date(now).toISOString());
+      if(request!==this.request||this.tab!=='stats')return;
+      const series=new Map(data.filter(r=>r.length).map(r=>[r[0].entity_id,r]));
+      area.innerHTML='<div class="scroll"><table><thead><tr><th>Lámpa</th><th>Ma</th><th>Hétfőtől</th><th>Hónap</th><th>Havi kWh</th><th>Havi Ft</th></tr></thead><tbody></tbody></table></div><p>Üzemidő óra:perc formában. * Hiányos előzmény. A fogyasztás becslés a rögzített bekapcsolási idő és a beállított wattérték alapján. A fényerő hatását nem méri.</p><button>Frissítés</button>';
+      area.querySelector('button').onclick=()=>this.stats();
+      const number=n=>n==null?'–':n.toLocaleString('hu-HU',{maximumFractionDigits:3});
+      for(const i of items){
+        const tr=area.querySelector('tbody').insertRow();
+        tr.insertCell().textContent=i.name;
+        const periods=starts.map(t=>lightingHours(series.get(i.id)||[],t,now));
+        for(const p of periods){
+          const m=Math.round(p.hours*60);
+          tr.insertCell().textContent=p.hours==null?'–':Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+(p.incomplete?'*':'');
+        }
+        const watts=settings.watts?.[i.id], month=periods[2];
+        const kwh=watts&&month.hours!=null?watts*month.hours/1000:null;
+        const star=month.incomplete&&kwh!=null?'*':'';
+        tr.insertCell().textContent=number(kwh)+star;
+        tr.insertCell().textContent=settings.rate!=null&&kwh!=null?number(kwh*settings.rate)+star:'–';
+      }
+    }catch{if(this.tab==='stats'&&request===this.request)area.textContent='Az előzmények nem érhetők el. Ellenőrizd a Recorder és az Előzmények beállításait.';}
+  }
+  planner(){
+    const area=this.extra;
+    area.innerHTML=`<h3>Új automatizálás</h3>
+      <form><div class="fields">
+      <label>Lámpa<select name="lamp" required></select></label>
+      <label>Indítás<select name="method">
+        <option value="time">Időpont</option><option value="sunset">Napnyugta</option>
+        <option value="sunrise">Napkelte</option><option value="motion">Mozgás</option>
+        <option value="lux">Sötétedés</option><option value="timeout">Automatikus lekapcsolás</option>
+        <option value="notify">Hosszan égő lámpa jelzése</option><option value="away">Jelenlétszimuláció</option>
+      </select></label>
+      <label data-for="time away">Időpont<input type="time" name="time" required value="19:00"></label>
+      <label data-for="sunrise sunset">Eltolás (perc)<input name="offset" type="number" min="-180" max="180" required value="0"></label>
+      <label data-for="motion">Mozgásérzékelő<select name="sensor" required></select></label>
+      <label data-for="motion"><input name="night" type="checkbox" checked> Csak sötétben, napnyugta után</label>
+      <label data-for="lux">Fényérzékelő<select name="lux" required></select></label>
+      <label data-for="lux">Legalább 2 percig ez alatt (lx)<input name="threshold" type="number" required min="1" max="100000" value="50"></label>
+      <label data-for="away">Távolléti kapcsoló<select name="away" required></select></label>
+      <label data-for="timeout notify away">Időtartam (perc)<input name="minutes" type="number" min="1" max="1440" required value="30"></label>
+      <label data-for="notify">Telefon<select name="phone" required></select></label>
+      <label data-for="time sunrise sunset motion lux">Művelet<select name="operation"><option value="on">Felkapcsolás</option><option value="off">Lekapcsolás</option></select></label>
+      <label class="dim">Fényerő (%) · 0 = alapérték<input name="level" type="number" min="0" max="100" required value="0"></label>
+      </div>
+      <div class="week">${['H','K','Sze','Cs','P','Szo','V'].map((day,i)=>'<label><input type="checkbox" checked name="weekday" value="'+['mon','tue','wed','thu','fri','sat','sun'][i]+'"> '+day+'</label>').join('')}</div>
+      <p data-for="away">A megadott időtől 0–30 perc véletlen késéssel kapcsol fel, ha a távolléti kapcsoló aktív és a lámpa nem ég. A megadott időtartam után lekapcsolja a lámpát.</p>
+      <p>A napok az indítás pillanatára vonatkoznak. A késleltetést újraindítás vagy az automatizálások újratöltése megszakíthatja. A mentés új szabályt hoz létre. A meglévőket az Automatizálások alatt szerkesztheted.</p>
+      <button type="submit">Új szabály mentése</button> <output role="status"></output></form>`;
+    const form=area.querySelector('form'), fields=form.elements;
+    const add=(key,value,label)=>fields.namedItem(key).add(new Option(label,value));
+    for(const i of this.items)add('lamp',i.id,i.name);
+    for(const k of ['sensor','lux','away','phone'])add(k,'','Válassz…');
+    for(const [id,s] of Object.entries(this.homeAssistant.states)){
+      const name=s.attributes.friendly_name||id;
+      if(id.startsWith('binary_sensor.'))add('sensor',id,name);
+      if(id.startsWith('sensor.') && s.attributes.unit_of_measurement==='lx')add('lux',id,name);
+      if(id.startsWith('input_boolean.'))add('away',id,name);
+    }
+    for(const n of Object.keys(this.homeAssistant.services.notify||{}))
+      if(n.startsWith('mobile_app_'))add('phone',n,n);
+    const get=k=>fields.namedItem(k).value;
+    const show=()=>{
+      const kind=get('method');
+      const modes=this.homeAssistant.states[get('lamp')]?.attributes.supported_color_modes||[];
+      const dim=modes.some(m=>!['onoff','unknown'].includes(m)) &&
+        (kind==='away'||(!['notify','timeout'].includes(kind)&&get('operation')==='on'));
+      for(const row of form.querySelectorAll('[data-for],.dim')){
+        row.hidden=row.dataset.for?!row.dataset.for.split(' ').includes(kind):!dim;
+        for(const input of row.querySelectorAll('input,select'))input.disabled=row.hidden;
+      }
+    };
+    show();
+    form.onchange=show;
+    const button=form.querySelector('button'), out=form.querySelector('output');
+    if(!this.homeAssistant.user?.is_admin){
+      button.disabled=true;out.textContent='A mentéshez rendszergazdai jogosultság kell.';
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(button.disabled || !this.homeAssistant.user?.is_admin)return;
+      try{
+        const v=Object.fromEntries(new FormData(form));
+        v.days=new FormData(form).getAll('weekday');
+        v.dim=!fields.namedItem('level').disabled;
+        v.name=fields.namedItem('lamp').selectedOptions[0].text;
+        v.label=fields.namedItem('method').selectedOptions[0].text;
+        if(v.time)v.label+=' '+v.time;
+        if(v.operation)v.label+=v.operation==='off'?' · lekapcsolás':' · felkapcsolás';
+        for(const k of ['minutes','offset','level','threshold'])v[k]=Number(get(k));
+        const rule=lightingRule(v);
+        if(!confirm(rule.alias+'\nÚj, aktív Home Assistant-automatizálást hozol létre. Folytatod?'))return;
+        button.disabled=true;
+        const id='lighting_'+Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('');
+        await this.homeAssistant.callApi('POST','config/automation/config/'+id,rule);
+        out.textContent='Mentve. ';
+        const link=document.createElement('a');
+        link.href='/config/automation/edit/'+id;link.textContent='Szabály megnyitása';out.append(link);
+        button.textContent='Másik szabály';
+        button.type='button';button.onclick=()=>this.planner();
+      }catch(err){out.textContent=err.message||'A mentés nem igazolható. Ellenőrizd az Automatizálások listáját.';}
+      finally{button.disabled=false;}
+    };
   }
 
   static getStubConfig() { return {}; }
 
   setConfig(config) {
     if (config.entities !== undefined &&
-        (!Array.isArray(config.entities) || config.entities.some(id => typeof id !== 'string' || !id.startsWith('light.')))) {
+        (!Array.isArray(config.entities) || config.entities.some(id => typeof id !== 'string' || !/^light[.][a-z0-9_]+$/.test(id)))) {
       throw new Error('Az entities mezőben light. kezdetű entitásazonosítókat adj meg.');
     }
+    this.tab='home';
+    this.filter='all';
+    this.request=null;
     this.config = config;
     this.shadowRoot.querySelector('h2').textContent = config.title ?? 'Világítás';
     this.update();
@@ -87,7 +434,7 @@ class IntelligentLightingCard extends HTMLElement {
     const visible = new Set(items.map(item => item.id));
     for (const [id, row] of this.rows) {
       if (!visible.has(id)) {
-        row.button.remove();
+        row.box.remove();
         this.rows.delete(id);
       }
     }
@@ -102,9 +449,10 @@ class IntelligentLightingCard extends HTMLElement {
       row.button.disabled = this.pending.has(item.id) || !['on', 'off'].includes(item.state);
       row.label.textContent = this.pending.has(item.id) ? 'Kapcsolás…' :
         on ? 'Bekapcsolva' : item.state === 'off' ? 'Kikapcsolva' : 'Nem elérhető';
-      if (row.button !== position) this.grid.insertBefore(row.button, position);
-      position = row.button.nextElementSibling;
+      if (row.box !== position) this.grid.insertBefore(row.box, position);
+      position = row.box.nextElementSibling;
     }
+    this.updatePanel(items);
     this.notice.textContent = this.error ?? (items.length ? '' : 'Nincs megjeleníthető lámpa.');
   }
 
@@ -114,7 +462,21 @@ class IntelligentLightingCard extends HTMLElement {
     button.className = 'light';
     button.innerHTML = '<ha-icon icon="mdi:lightbulb-outline"></ha-icon><span><span class="name"></span><span class="state"></span></span><span class="indicator" aria-hidden="true"></span>';
     button.addEventListener('click', () => this.toggle(id));
-    const row = { button, name: button.querySelector('.name'), label: button.querySelector('.state') };
+    const box=document.createElement('div');
+    box.className='box';
+    const img=document.createElement('img');
+    img.hidden=true;
+    img.alt='';
+    img.onerror=()=>{img.hidden=true;};
+    const more=document.createElement('button');
+    more.type='button';
+    more.className='more';
+    more.innerHTML='<ha-icon icon="mdi:dots-horizontal"></ha-icon>';
+    more.onclick=()=>this.dispatchEvent(new CustomEvent('hass-more-info',{
+      bubbles:true,composed:true,detail:{entityId:id}
+    }));
+    box.append(img,button,more);
+    const row = { box, img, more, button, name: button.querySelector('.name'), label: button.querySelector('.state') };
     this.rows.set(id, row);
     return row;
   }
