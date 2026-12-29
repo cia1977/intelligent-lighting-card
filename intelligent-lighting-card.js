@@ -256,7 +256,43 @@ class IntelligentLightingCard extends HTMLElement {
           .lights{grid-template-columns:1fr!important}
           .heading{gap:4px}header{gap:5px}h2{overflow-wrap:anywhere}
         }
-      </style>
+      
+/* Casa Glass */
+:host {
+  --cg-surface: radial-gradient(ellipse at 23% -18%, #ffffff44, transparent 58%),
+    linear-gradient(148deg, #303035ed, #141418ed 76%);
+  --cg-gold: radial-gradient(ellipse at 25% -15%, #fff3cc66, transparent 58%),
+    linear-gradient(145deg, #965f1d, #412506);
+  --cg-rim: inset 0 2px 3px #ffffff65, inset 0 -4px 10px #0005,
+    inset 0 0 0 3px #ffffff08, 0 5px 14px #0003;
+}
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid #ffdb97; outline-offset: -3px;
+}
+.lights .box, .summary > button, nav {
+  background: var(--cg-surface); border: 1px solid #fff0d64d;
+  border-radius: 26px; box-shadow: var(--cg-rim); color: #fffaf4;
+}
+.lights .box[data-status=on], nav button[aria-pressed=true] {
+  background: var(--cg-gold); border-color: #ffda8b; color: #fff9eb;
+  box-shadow: var(--cg-rim), inset 0 0 18px #ffce742e;
+}
+
+ha-card {
+  width:100%; max-width:1540px; box-sizing:border-box; margin:0 auto;
+  background: #11111655; border-color:transparent; box-shadow:none; backdrop-filter:none;
+}
+.lights .box[data-status=lost] { border-style:dashed; border-color:#edb09599; background:#19191de6; box-shadow:none; }
+.lights .box[data-status=on] .light { color:#fff5df; }
+.lights .box[data-status=on] .rowbar { color:#fff0d4; }
+.box .light ha-icon { --mdc-icon-size:30px; }
+.box .light { font-size:1.04rem; }
+.summary > button { border-radius:21px; }
+.summary button[aria-pressed=true] { border-color:#ffda8b; }
+nav button { border-radius:20px; }
+@container (min-width:651px) { .lights { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container (min-width:980px) { .lights { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+</style>
       <ha-card>
         <header>
           <div class="heading">
