@@ -1,8 +1,14 @@
 # Intelligens világításvezérlés
 
-## v1.2.0
+**v1.3.0 · Casa Glass**
 
-A HACS-frissítés után töltsd újra a műszerfalat. A kártya jobb alsó sarkában a v1.2.0 jelzés látható. A korábbi YAML-konfiguráció továbbra is használható.
+Casa Glass lámpakártyák arany kiemeléssel. Automatikus elrendezésnél széles nézetben négy oszlop, keskenyebb helyen kettő vagy egy. A kézzel megadott oszlopszám megmarad.
+
+HACS-frissítés után töltsd újra a műszerfalat. A meglévő YAML használható.
+
+## v1.3.0
+
+A HACS-frissítés után töltsd újra a műszerfalat. A kártya jobb alsó sarkában a v1.3.0 jelzés látható. A korábbi YAML-konfiguráció továbbra is használható.
 
 ### Lámpák
 

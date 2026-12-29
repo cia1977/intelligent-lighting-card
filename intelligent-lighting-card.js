@@ -1,4 +1,4 @@
-const lightingVersion = '1.2.0';
+const lightingVersion = '1.3.0';
 const lightingTag = 'intelligent-lighting-card';
 
 // Aggregate only intervals with a known state, using the HA time zone.
